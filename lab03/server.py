@@ -75,7 +75,7 @@ def check_stock(item: str, strength: str | None = None) -> str:
 
     Args:
         item: Medicine name, e.g. "Amoxicillin" (partial names are fine).
-        strength: Optional strength to narrow the match, e.g. "500mg".
+        strength: Only if the customer stated it, e.g. "500mg". Never guess one.
     Returns JSON with every matching stock line (quantity, price, expiry).
     """
     hits = _match(_load(), item, strength)
@@ -86,20 +86,29 @@ def check_stock(item: str, strength: str | None = None) -> str:
 
 
 @mcp.tool()
-def get_price(item: str, strength: str, quantity: int = 1) -> str:
-    """Quote the price in GHS for a quantity of one specific medicine and strength.
+def get_price(item: str, quantity: int = 1, strength: str | None = None) -> str:
+    """Quote the price in GHS for a quantity of one medicine.
 
     Args:
         item: Medicine name.
-        strength: Exact strength, e.g. "500mg".
         quantity: Number of packs (default 1).
+        strength: Only if the customer stated it, e.g. "500mg". Never guess a strength;
+            leave it empty and the tool will say which strengths are stocked.
     """
     if quantity < 1:
         return json.dumps({"ok": False, "error": "quantity must be at least 1"})
-    hits = _match(_load(), item, strength)
-    if len(hits) != 1:
-        return json.dumps({"ok": False, "error": f"Expected exactly one line for {item} {strength}, "
-                                                 f"found {len(hits)}. Use check_stock first."})
+    rows = _load()
+    if not _match(rows, item):
+        return json.dumps({"ok": False, "error": f"'{item}' is not stocked by this pharmacy."})
+    hits = _match(rows, item, strength)
+    if not hits:
+        stocked = [r["strength"] for r in _match(rows, item)]
+        return json.dumps({"ok": False, "error": f"{item} is not stocked in strength {strength}. "
+                                                 f"Stocked strengths: {', '.join(stocked)}."})
+    if len(hits) > 1:
+        return json.dumps({"ok": False, "error": f"{item} comes in several strengths: "
+                                                 f"{', '.join(r['strength'] for r in hits)}. "
+                                                 f"Ask the customer which one."})
     r = hits[0]
     return json.dumps({"ok": True, "item": r["item"], "strength": r["strength"], "form": r["form"],
                        "unit_price_ghs": r["unit_price_ghs"], "quantity": quantity,
