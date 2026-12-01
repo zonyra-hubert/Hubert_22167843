@@ -19,6 +19,7 @@ import json
 import operator
 import os
 import re
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, TypedDict
@@ -49,14 +50,39 @@ FORBIDDEN_WORDS = [r"\bguarantee", r"100%", r"\bpassword", r"\bpin\b"]  # regula
 
 
 # ------------------------------------------------------------------ the model
-def llm(system: str, user: str) -> str:
-    """One chat completion. LiteLLM is imported here so --mermaid works without a key."""
-    from litellm import completion
+def llm(system: str, user: str, max_tries: int = 6) -> str:
+    """One chat completion. LiteLLM is imported here so --mermaid works without a key.
 
-    response = completion(model=MODEL, temperature=0,
-                          messages=[{"role": "system", "content": system},
-                                    {"role": "user", "content": user}])
-    return (response.choices[0].message.content or "").strip()
+    Groq's free tier allows about 8,000 tokens per minute. When a call is refused with a
+    rate-limit error, wait for the time Groq asks for, then try again.
+    """
+    from litellm import RateLimitError, completion
+
+    for attempt in range(1, max_tries + 1):
+        try:
+            response = completion(model=MODEL, temperature=0,
+                                  messages=[{"role": "system", "content": system},
+                                            {"role": "user", "content": user}])
+            return (response.choices[0].message.content or "").strip()
+        except RateLimitError as e:
+            message = str(e)
+            if "per day" in message:  # the daily quota: waiting a few seconds will not help
+                raise SystemExit("Daily free quota used up. Switch LLM_MODEL in .env to the "
+                                 "Gemini line, or try again tomorrow.") from e
+            wait = retry_after(message) + 1
+            print(f"    (rate limit, waiting {wait:.0f}s, try {attempt}/{max_tries})")
+            time.sleep(wait)
+    raise RuntimeError(f"Still rate-limited after {max_tries} tries.")
+
+
+def retry_after(message: str) -> float:
+    """Read 'try again in 3.04s', '450ms' or '1m2.5s' from the error; 20 s if not found."""
+    match = re.search(r"try again in (?:(\d+)m)?([\d.]+)(ms|s)", message)
+    if not match:
+        return 20.0
+    minutes, amount, unit = match.groups()
+    seconds = float(amount) / 1000 if unit == "ms" else float(amount)
+    return min(seconds + 60 * int(minutes or 0), 120)
 
 
 def parse_json(text: str, default: dict) -> dict:
