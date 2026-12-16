@@ -1,0 +1,62 @@
+{
+  "_note": "A2A-style agent cards for the Lab 7 event-planning agents. URLs are placeholders: the agents run in one LangGraph process.",
+  "agents": [
+    {
+      "name": "Event Orchestrator",
+      "description": "Receives an event request (guests, budget, dietary needs, rain risk), delegates venue and catering planning, and returns one confirmed plan or a clear explanation of why none fits.",
+      "url": "http://localhost:8700/a2a/orchestrator",
+      "version": "1.0.0",
+      "provider": {"organization": "DCIT 403 Lab 7 (fictional)"},
+      "capabilities": {"streaming": false, "pushNotifications": false, "stateTransitionHistory": true},
+      "defaultInputModes": ["text/plain", "application/json"],
+      "defaultOutputModes": ["text/plain", "application/json"],
+      "skills": [
+        {
+          "id": "plan-event",
+          "name": "Plan an event",
+          "description": "Find a venue and caterer that together fit the guest count, budget and dietary needs.",
+          "tags": ["events", "planning", "budget"],
+          "examples": ["Dinner for 80 guests, GHS 20,000, some guests eat halal only."]
+        }
+      ]
+    },
+    {
+      "name": "Venue Agent",
+      "description": "Knows the fictional venue list. Shortlists venues by capacity, cost and catering rules, then hands off to the Catering Agent; re-plans with the next venue when catering is refused.",
+      "url": "http://localhost:8700/a2a/venue",
+      "version": "1.0.0",
+      "provider": {"organization": "DCIT 403 Lab 7 (fictional)"},
+      "capabilities": {"streaming": false, "pushNotifications": false, "stateTransitionHistory": true},
+      "defaultInputModes": ["application/json"],
+      "defaultOutputModes": ["application/json"],
+      "skills": [
+        {
+          "id": "find-venue",
+          "name": "Find a venue",
+          "description": "Return venues that hold the guests and leave budget for catering, cheapest first; refuse with a reason per venue when none fits.",
+          "tags": ["venue", "capacity", "budget"],
+          "examples": ["{\"guests\": 80, \"budget_ghs\": 20000, \"dietary\": [], \"rain_risk\": false}"]
+        }
+      ]
+    },
+    {
+      "name": "Catering Agent",
+      "description": "Knows the fictional caterer list. Given a venue and the remaining budget, proposes the best caterer and package that the venue allows, or refuses with reasons.",
+      "url": "http://localhost:8700/a2a/catering",
+      "version": "1.0.0",
+      "provider": {"organization": "DCIT 403 Lab 7 (fictional)"},
+      "capabilities": {"streaming": false, "pushNotifications": false, "stateTransitionHistory": true},
+      "defaultInputModes": ["application/json"],
+      "defaultOutputModes": ["application/json"],
+      "skills": [
+        {
+          "id": "propose-catering",
+          "name": "Propose catering for a venue",
+          "description": "Match caterers to the venue's facilities (kitchen, open flame, outdoor), the guest count, dietary needs and remaining budget; propose the highest-quality package that fits.",
+          "tags": ["catering", "menu", "dietary"],
+          "examples": ["{\"venue\": {\"name\": \"Botanical Garden Pavilion\", \"open_flame_allowed\": true}, \"remaining_budget_ghs\": 12500, \"event\": {\"guests\": 80, \"dietary\": [\"halal\"]}}"]
+        }
+      ]
+    }
+  ]
+}
